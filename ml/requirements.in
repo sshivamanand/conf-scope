@@ -1,0 +1,7 @@
+adapters
+huggingface-hub
+numpy
+pyarrow
+scikit-learn
+torch
+transformers

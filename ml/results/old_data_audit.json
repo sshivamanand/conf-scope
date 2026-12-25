@@ -1,0 +1,8 @@
+{
+  "papers": 1311,
+  "majority_accuracy": 0.5530129672006102,
+  "year_only_accuracy_mean": 0.8452471482889734,
+  "year_only_accuracy_std": 0.009243532913416891,
+  "rejected_before_2016": 0.9475862068965517,
+  "conference_before_2016": 0.0
+}

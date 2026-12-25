@@ -1,211 +1,91 @@
-import React, { useState, useEffect } from 'react';
-import { Target, TrendingUp, Award } from 'lucide-react';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
-import { useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { Target, ExternalLink, AlertTriangle } from 'lucide-react';
 
-function Results() {
-  const location = useLocation();
-  const navigate = useNavigate();
+const venueNames = {
+  acl: 'ACL', emnlp: 'EMNLP', naacl: 'NAACL', eacl: 'EACL', aacl: 'AACL', conll: 'CoNLL',
+  coling: 'COLING', tacl: 'TACL', findings: 'ACL Findings', iclr: 'ICLR',
+};
 
-  // Use passed state immediately if available
-  const [results, setResults] = useState(location.state?.results || null);
-  const [loading, setLoading] = useState(!location.state?.results);
+const outcomes = {
+  accepted: ['Accepted', 'bg-green-500/20 text-green-300 border-green-500/40'],
+  rejected: ['Rejected', 'bg-red-500/20 text-red-300 border-red-500/40'],
+  'desk rejected': ['Desk rejected', 'bg-red-500/20 text-red-300 border-red-500/40'],
+  'workshop invite': ['Workshop invite', 'bg-yellow-500/20 text-yellow-200 border-yellow-500/40'],
+};
+const unknown = ['Outcome unknown', 'bg-white/10 text-gray-300 border-white/20'];
 
-  // Fallback fetch only if no state passed (page refresh case)
+function PaperCard({ paper }) {
+  const [label, style] = outcomes[paper.outcome] ?? unknown;
+  return (
+    <li className="bg-white/5 backdrop-blur-lg rounded-xl p-6 border border-white/10">
+      <div className="flex flex-wrap items-center gap-3 mb-2 text-sm">
+        <span className="text-purple-300 font-semibold">{venueNames[paper.venue] ?? paper.venue} {paper.year}</span>
+        <span className={`px-2 py-0.5 rounded-full border ${style}`}>{label}</span>
+      </div>
+      <a
+        href={paper.url}
+        target="_blank"
+        rel="noreferrer"
+        className="text-lg font-semibold text-white hover:text-purple-300 transition-colors"
+      >
+        {paper.title} <ExternalLink className="inline w-4 h-4 text-gray-400" aria-label="opens in a new tab" />
+      </a>
+      <details className="mt-3 text-gray-300">
+        <summary className="cursor-pointer text-sm text-gray-400 hover:text-gray-200">Abstract</summary>
+        <p className="mt-2 leading-relaxed">{paper.abstract}</p>
+      </details>
+    </li>
+  );
+}
+
+function Result() {
+  const { state } = useLocation();
+
+  // The search button sits low on the previous page, and the scroll carries over.
+  // Braces matter: newer browsers return a promise here, which React would call as cleanup.
   useEffect(() => {
-    if (!location.state?.results) {
-      fetch('http://127.0.0.1:5000/result')
-        .then(res => res.json())
-        .then(data => {
-          if (data && data.prediction) {
-            setResults(data);
-          }
-          setLoading(false);
-        })
-        .catch(err => {
-          console.error('Error fetching results:', err);
-          setLoading(false);
-        });
-    }
-  }, [location.state]);
-
-  // Loading screen
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center">
-        <div className="text-white text-2xl">Loading results...</div>
-      </div>
-    );
-  }
-
-  // No results screen
-  if (!results || !results.prediction) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-white text-xl mb-4">No prediction available</p>
-          <button
-            onClick={() => navigate('/predict')}
-            className="text-purple-400 hover:text-purple-300"
-          >
-            Go back to upload
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // Map binary labels to conference names
-  const conferenceMap = {
-    '001': 'ICLR',
-    '010': 'CoNLL',
-    '100': 'ACL',
-    '000': 'Other'
-  };
-
-  // Format predictions
-  const conferences = Object.entries(results.prediction)
-    .map(([code, probability]) => ({
-      name: conferenceMap[code] || code,
-      probability: probability * 100,
-      value: probability,
-      code: code
-    }))
-    .filter(conf => conf.name !== 'Other')
-    .sort((a, b) => b.probability - a.probability);
-
-  const colors = ['#a78bfa', '#ec4899', '#8b5cf6'];
-
-  const pieData = conferences.map((conf, idx) => ({
-    name: conf.name,
-    value: conf.probability,
-    color: colors[idx % colors.length]
-  }));
-
-  const CircularProgress = ({ percentage, conference, color }) => {
-    const radius = 60;
-    const circumference = 2 * Math.PI * radius;
-    const strokeDashoffset = circumference - (percentage / 100) * circumference;
-
-    return (
-      <div className="bg-white/5 backdrop-blur-lg rounded-xl p-6 border border-white/10 hover:border-purple-400/50 transition-all duration-300">
-        <div className="flex flex-col items-center">
-          <div className="relative w-40 h-40 mb-4">
-            <svg className="transform -rotate-90 w-40 h-40">
-              <circle
-                cx="80"
-                cy="80"
-                r={radius}
-                stroke="rgba(255,255,255,0.1)"
-                strokeWidth="12"
-                fill="none"
-              />
-              <circle
-                cx="80"
-                cy="80"
-                r={radius}
-                stroke={color}
-                strokeWidth="12"
-                fill="none"
-                strokeDasharray={circumference}
-                strokeDashoffset={strokeDashoffset}
-                strokeLinecap="round"
-                className="transition-all duration-1000 ease-out"
-              />
-            </svg>
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-3xl font-bold text-white">
-                {percentage.toFixed(1)}%
-              </span>
-            </div>
-          </div>
-          <h3 className="text-xl font-semibold text-white">{conference}</h3>
-          <p className="text-gray-400 text-sm">Acceptance Probability</p>
-        </div>
-      </div>
-    );
-  };
-
-  const CustomTooltip = ({ active, payload }) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="bg-slate-800 border border-purple-400/50 rounded-lg p-3 shadow-lg">
-          <p className="text-white font-semibold">{payload[0].name}</p>
-          <p className="text-purple-300">{payload[0].value.toFixed(1)}%</p>
-        </div>
-      );
-    }
-    return null;
-  };
-
-  const topConference = conferences[0];
+    window.scrollTo(0, 0);
+  }, []);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
-
-      {/* Navigation */}
       <nav className="container mx-auto px-6 py-6">
-        <div className="flex items-center space-x-2">
+        <Link to="/" className="inline-flex items-center space-x-2">
           <Target className="w-8 h-8 text-purple-400" />
-          <span className="text-2xl font-bold text-white">ConfScope</span>
-        </div>
+          <span className="text-2xl font-bold text-white hover:text-purple-300 transition-colors">ConfScope</span>
+        </Link>
       </nav>
 
-      {/* Top Recommendation */}
-      <div className="container mx-auto px-6 py-12 max-w-4xl">
-        <div className="bg-gradient-to-r from-purple-500/20 to-pink-500/20 backdrop-blur-lg rounded-xl p-8 border border-purple-400/50 mb-12">
-          <div className="flex items-center space-x-3 mb-4">
-            <Award className="w-8 h-8 text-yellow-400" />
-            <h3 className="text-2xl font-bold text-white">Top Recommendation</h3>
+      <main className="container mx-auto px-6 py-12 max-w-4xl">
+        {!state?.results ? (
+          <div className="text-center">
+            <p className="text-white text-xl mb-4">No results yet</p>
+            <Link to="/predict" className="text-purple-400 hover:text-purple-300">Search with your paper</Link>
           </div>
-
-          <div className="flex justify-between items-center">
-            <div>
-              <p className="text-4xl font-bold text-white">{topConference.name}</p>
-              <p className="text-gray-300">Highest predicted acceptance rate</p>
-            </div>
-
-            <p className="text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400">
-              {topConference.probability.toFixed(1)}%
+        ) : (
+          <>
+            <h1 className="text-4xl font-bold text-white mb-2">Similar papers</h1>
+            <p className="text-gray-300 mb-6">Closest matches to “{state.title}”</p>
+            {state.weak_match && (
+              <div className="flex items-start gap-3 mb-6 p-4 bg-yellow-500/15 border border-yellow-500/40 rounded-lg text-yellow-100">
+                <AlertTriangle className="w-5 h-5 mt-0.5 shrink-0" />
+                <p>No close match. This draft looks outside the NLP and machine learning papers we search.</p>
+              </div>
+            )}
+            <ul className="space-y-4">
+              {state.results.map((p) => <PaperCard key={p.url} paper={p} />)}
+            </ul>
+            <p className="mt-8 text-sm text-gray-400">
+              Outcomes are for the papers listed, not a prediction for yours. We only have rejected papers for ICLR, so
+              every paper from the other venues shows as accepted.
             </p>
-          </div>
-        </div>
-
-        {/* Pie Chart */}
-        <div className="bg-white/5 backdrop-blur-lg rounded-xl p-8 border border-white/10 mb-12">
-          <div className="flex items-center space-x-3 mb-6">
-            <TrendingUp className="w-6 h-6 text-purple-400" />
-            <h3 className="text-2xl font-bold text-white">Overall Distribution</h3>
-          </div>
-
-          <ResponsiveContainer width="100%" height={400}>
-            <PieChart>
-              <Pie data={pieData} cx="50%" cy="50%" outerRadius={120} dataKey="value">
-                {pieData.map((entry, index) => (
-                  <Cell key={index} fill={entry.color} />
-                ))}
-              </Pie>
-              <Tooltip content={<CustomTooltip />} />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
-
-        {/* Circular Progress */}
-        <div className="grid md:grid-cols-3 gap-6">
-          {conferences.map((conf, idx) => (
-            <CircularProgress
-              key={conf.name}
-              percentage={conf.probability}
-              conference={conf.name}
-              color={colors[idx % colors.length]}
-            />
-          ))}
-        </div>
-
-      </div>
-
+            <Link to="/predict" className="inline-block mt-6 text-purple-400 hover:text-purple-300">Search again</Link>
+          </>
+        )}
+      </main>
     </div>
   );
 }
 
-export default Results;
+export default Result;

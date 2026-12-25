@@ -1,404 +1,74 @@
-# ConfScope — Conference Acceptance Prediction System
+# ConfScope
 
----
+Upload a paper draft and see the most similar NLP and machine learning papers:
+where they appeared, and whether ICLR submissions were accepted or rejected.
 
-## Overview
+It searches 72,753 papers: 44,108 from ACL Anthology venues and 28,645 ICLR
+submissions.
 
-ConfScope leverages natural language processing and deep learning to predict the likelihood of a research paper being accepted to top NLP conferences (ACL, CoNLL, ICLR) based on its title and introduction. The system uses a TF-IDF feature extraction pipeline combined with a TensorFlow neural network to deliver real-time classification with **85.9% accuracy**.
+## How it works
 
-### How It Works
+1. **Read the PDF.** `server/pdf_text.py` finds the title and abstract from the
+   page layout. You can correct them before searching. Uploads are read in
+   memory and never saved.
+2. **Search.** `ml/search.py` blends SPECTER2 paper embeddings with TF-IDF
+   keyword matching, which beat either one alone in testing.
+3. **Show results.** Each match has its venue, year, outcome, link and abstract.
+   Drafts unlike anything in the index get a warning.
 
-The system analyzes the **title** and **introduction** of research papers to predict which conference (if any) would most likely accept the paper, providing confidence scores for each category.
+## What it does not do
 
----
+It does not predict acceptance. An earlier version reported 85.9% accuracy, but
+a model given only the publication year scores 84.5% on the same data. With
+real ICLR decisions and leaks removed, title and abstract reach an AUROC of only
+0.61. See [ml/README.md](ml/README.md) for the full results.
 
-##  Features
+The old model is still in `server/models` and at `POST /predict`, but the app no
+longer uses it. It needs `tensorflow` and `PyPDF2`, which are not in
+`requirements.txt`.
 
--  **PDF Upload** — Upload research paper PDFs for instant analysis
--  **Automatic Text Extraction** — Extracts title and introduction automatically
--  **Real-time Predictions** — Get acceptance probabilities in <300ms
--  **4-Class Classification** — Predicts across four categories:
-  - `000` → **Rejected**
-  - `001` → **ICLR**
-  - `010` → **CoNLL**
-  - `100` → **ACL**
--  **Probability Visualization** — Clear display of confidence scores
--  **Fast Inference** — Deployed backend API for instant results
+## Run it
 
----
-
-##  Performance Metrics
-
-| Metric | Value |
-|--------|-------|
-| **Dataset Size** | 1,311 research paper samples |
-| **Test Accuracy** | **85.9%** |
-| **Number of Classes** | 4 |
-| **Feature Dimensionality** | 7,500 TF-IDF features |
-| **Inference Latency** | <300ms per prediction |
-| **Model Type** | Dense Neural Network |
-| **Deployment** | Flask (Render) + React (Vercel) |
-
----
-
-## 🔄 NLP Pipeline
-
-### Training Pipeline
-
-```mermaid
-graph TD
-    A[Research Paper Dataset] --> B[Extract Title + Introduction]
-    B --> C[Text Cleaning]
-    C --> D[TF-IDF Vectorization]
-    D --> E[Neural Network Training]
-    E --> F[Save Model Artifacts]
-```
-
-**Steps:**
-
-1. **Load dataset** of 1,311 research papers
-2. **Combine** title and introduction text
-3. **Clean text:**
-   - Lowercasing
-   - Remove punctuation and digits
-   - Normalize whitespace
-4. **Vectorize** using TF-IDF (7,500 features)
-5. **Train** neural network with class balancing and early stopping
-6. **Save** model, vectorizer, and label encoder
-
----
-
-### Inference Pipeline
-
-```
-User uploads PDF
-        ↓
-Flask Backend
-        ↓
-PDF Text Extraction (PyPDF2)
-        ↓
-Text Cleaning
-        ↓
-TF-IDF Vectorization (7,500 features)
-        ↓
-TensorFlow Model Prediction
-        ↓
-Probability Output (4 classes)
-        ↓
-Frontend Visualization
-```
-
----
-
-## 🏗️ System Architecture
-
-```
-┌─────────────────────┐
-│   React Frontend    │
-│  (Vercel Deploy)    │
-└──────────┬──────────┘
-           │
-           ▼
-┌─────────────────────┐
-│   Flask REST API    │
-│  (Render Deploy)    │
-└──────────┬──────────┘
-           │
-           ▼
-┌─────────────────────┐
-│ PDF Text Extraction │
-│      (PyPDF2)       │
-└──────────┬──────────┘
-           │
-           ▼
-┌─────────────────────┐
-│  TF-IDF Feature     │
-│   Vectorization     │
-│  (7,500 features)   │
-└──────────┬──────────┘
-           │
-           ▼
-┌─────────────────────┐
-│  TensorFlow Neural  │
-│      Network        │
-│   (256→128→4)       │
-└──────────┬──────────┘
-           │
-           ▼
-┌─────────────────────┐
-│  Prediction +       │
-│  Confidence Scores  │
-└──────────┬──────────┘
-           │
-           ▼
-┌─────────────────────┐
-│  Frontend Display   │
-└─────────────────────┘
-```
-
----
-
-##  Tech Stack
-
-### Machine Learning
-- **TensorFlow / Keras** — Deep learning framework
-- **scikit-learn** — TF-IDF vectorization and preprocessing
-- **NumPy** — Numerical computations
-- **Pandas** — Data manipulation
-
-### Backend
-- **Python** 3.8+
-- **Flask** — REST API framework
-- **PyPDF2** — PDF text extraction
-
-### Frontend
-- **React** 18+ — UI framework
-- **TailwindCSS** — Styling
-- **Vite** — Build tool
-
-### Deployment
-- **Backend:** Render (Flask API)
-- **Frontend:** Vercel (React App)
-
----
-
-## 📁 Project Structure
-
-```
-conf-scope/
-│
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   ├── public/
-│   ├── package.json
-│   └── vite.config.js
-│
-├── backend/
-│   ├── app.py                    # Flask API server
-│   ├── train_model.py            # Model training script
-│   ├── tfidf_vectorizer.pkl      # Trained TF-IDF vectorizer
-│   ├── label_encoder.pkl         # Label encoder
-│   ├── conf_scope_model.h5       # Trained neural network
-│   └── requirements.txt
-│
-└── README.md
-```
-
----
-
-##  Installation
-
-### Prerequisites
-
-- Python 3.8+
-- Node.js 16+
-- npm or yarn
-
----
-
-### 1. Clone Repository
+Needs Python 3.13, Node 20.19+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/sshivamanand/conf-scope.git
-cd conf-scope
+uv venv --python 3.13 ml/.venv
+uv pip install --python ml/.venv/bin/python -r server/requirements.txt
 ```
 
----
+Build the search index once by following "Reproduce" in
+[ml/README.md](ml/README.md). It takes about 20 minutes on an M4 Mac.
 
-### 2. Backend Setup
+Start the server, on port 5001 because macOS uses 5000:
 
 ```bash
-cd backend
-
-# Create virtual environment
-python -m venv venv
-
-# Activate virtual environment
-# On Linux/Mac:
-source venv/bin/activate
-# On Windows:
-venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Start Flask server
-python app.py
+cd server && ../ml/.venv/bin/python app.py
 ```
 
-**Backend runs at:** `http://localhost:5000`
-
----
-
-### 3. Frontend Setup
+Start the app, then open http://localhost:5173:
 
 ```bash
-cd frontend
-
-# Install dependencies
-npm install
-
-# Start development server
-npm run dev
+cd client && npm install && npm run dev
 ```
 
-**Frontend runs at:** `http://localhost:5173`
+Set `VITE_API_URL` to point the app at another server, and `PORT` to change the
+server's port. The first search takes several seconds while the model loads.
 
----
+## API
 
-##  API Endpoint
+| Endpoint | Send | Returns |
+|---|---|---|
+| `POST /api/extract` | form field `file` (PDF, up to 30 MB) | `title`, `abstract`; either may be empty |
+| `POST /api/similar` | JSON `title`, `abstract` | `weak_match`, and 10 `results` |
 
-### `POST /predict`
-
-Predicts conference acceptance probability for a research paper PDF.
-
-**Request:**
-
-```http
-POST /predict HTTP/1.1
-Content-Type: multipart/form-data
-
-file: <research_paper.pdf>
-```
-
-**Response:**
-
-```json
-{
-  "000": 0.099,
-  "001": 0.083,
-  "010": 0.064,
-  "100": 0.754
-}
-```
-
-**Interpretation:**
-- `000`: 9.9% — Rejected
-- `001`: 8.3% — ICLR
-- `010`: 6.4% — CoNLL
-- `100`: 75.4% — **ACL** (Highest probability → Predicted conference)
-
----
-
-### Example with cURL
+## Tests
 
 ```bash
-curl -X POST -F "file=@paper.pdf" https://conf-scope.onrender.com/predict
+uv pip install --python ml/.venv/bin/python -r server/requirements-dev.txt
+cd server && ../ml/.venv/bin/python -m pytest tests
 ```
 
-**Response Time:** ~249ms
+## Data and license
 
----
-
-## 📈 Performance Benchmark
-
-### Inference Latency Test
-
-```bash
-time curl -X POST -F "file=@paper.pdf" http://127.0.0.1:5000/predict
-```
-
-**Result:**
-```
-real    0m0.249s
-```
-
- **Average latency:** <300ms per prediction (CPU)
-
----
-
-## Example Usage
-
-### Python API Call
-
-```python
-import requests
-
-# Upload PDF and get prediction
-with open('research_paper.pdf', 'rb') as f:
-    response = requests.post(
-        'https://conf-scope.onrender.com/predict',
-        files={'file': f}
-    )
-
-predictions = response.json()
-print(predictions)
-```
-
-**Output:**
-
-```json
-{
-  "000": 0.12,
-  "001": 0.68,
-  "010": 0.05,
-  "100": 0.15
-}
-```
-
-**Interpretation:** 68% probability of acceptance to **ICLR**
-
----
-
-### Programmatic Prediction
-
-```python
-from predict import predict_conference
-
-result = predict_conference(
-    title="Neural Morphological Inflection",
-    introduction="We propose a neural sequence model for morphological inflection..."
-)
-
-print(result)
-```
-
-**Output:**
-
-```python
-{
-    '000': 0.12,  # Rejected
-    '001': 0.68,  # ICLR ✓ (Predicted)
-    '010': 0.05,  # CoNLL
-    '100': 0.15   # ACL
-}
-```
----
-
-##  Dataset
-
-The model was trained on **1,311 research paper samples** from top NLP conferences:
-
-- **ACL** (Association for Computational Linguistics)
-- **CoNLL** (Conference on Natural Language Learning)
-- **ICLR** (International Conference on Learning Representations)
-
-Papers labeled as rejected were used as the negative class.
-
----
-
-## Model Training
-
-To retrain the model with your own dataset:
-
-```bash
-cd backend
-python train_model.py
-```
-
-This will:
-1. Load and preprocess the dataset
-2. Extract TF-IDF features
-3. Train the neural network
-4. Save model artifacts (`conf_scope_model.h5`, `tfidf_vectorizer.pkl`, `label_encoder.pkl`)
-
----
-
-## License
-
-This project is licensed under the MIT License.
-
----
+The code is under the MIT License. The ICLR data comes from a third-party copy
+of OpenReview that shows no license, so settle that before any commercial use.
